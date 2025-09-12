@@ -1,0 +1,37 @@
+{
+  "alerts": [
+    {
+      "timestamp": "2025-09-13 05:18:41",
+      "message": "Alert for container pedantic_pas (6caa2df43ac2): Container status: exited"
+    },
+    {
+      "timestamp": "2025-09-13 05:18:41",
+      "message": "Alert for container naughty_keld (c006ad9999a3): Container status: exited"
+    },
+    {
+      "timestamp": "2025-09-13 05:18:41",
+      "message": "Alert for container sleepy_kare (9aaa2cb5143f): Container status: exited"
+    },
+    {
+      "timestamp": "2025-09-13 05:18:41",
+      "message": "Alert for container minikube (882937c2bf52): Container status: exited"
+    },
+    {
+      "timestamp": "2025-09-13 05:19:59",
+      "message": "Alert for container pedantic_pas (6caa2df43ac2): Container status: exited"
+    },
+    {
+      "timestamp": "2025-09-13 05:19:59",
+      "message": "Alert for container naughty_keld (c006ad9999a3): Container status: exited"
+    },
+    {
+      "timestamp": "2025-09-13 05:19:59",
+      "message": "Alert for container sleepy_kare (9aaa2cb5143f): Container status: exited"
+    },
+    {
+      "timestamp": "2025-09-13 05:19:59",
+      "message": "Alert for container minikube (882937c2bf52): Container status: exited"
+    }
+  ],
+  "user_preferences": {}
+}
