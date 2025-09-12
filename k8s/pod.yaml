@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: myapp-pod
+spec:
+  containers:
+  - name: main-app
+    image: myapp-image:latest
+    ports:
+    - containerPort: 8080
+  - name: sidecar-logger
+    image: fluentd:latest

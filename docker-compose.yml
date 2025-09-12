@@ -1,0 +1,10 @@
+version: '3'
+services:
+  main-app:
+    build: .
+    ports:
+      - "8080:8080"
+  sidecar-logger:
+    image: fluentd:latest
+    volumes:
+      - /var/log:/var/log
