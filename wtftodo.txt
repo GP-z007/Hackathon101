@@ -179,3 +179,9 @@ container-sidecar-project/
 │   ├── metrics_fetcher.py      # New: Python module to fetch monitoring data (logs/metrics)
 │   └── gui_app.py              # customtkinter GUI app integrating monitoring display
 └── README.md                   # Documentation
+--------------------------------------------------------------------------------------------------
+container-sidecar-project/
+├── src/
+│   ├── container_manager.py     # Existing container lifecycle functions
+│   ├── metrics_fetcher.py       # New: resource usage stats fetching functions
+│   └── gui_app.py               # Main GUI application (updated with resource tab)
