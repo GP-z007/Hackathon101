@@ -6,7 +6,6 @@ from datetime import datetime
 from auth_manager import verify_password, get_user_role
 from alerts import AlertManager
 from storage_manager import StorageManager
-
 from container_manager import (
     list_containers,
     list_images,
@@ -14,6 +13,8 @@ from container_manager import (
     stop_container,
     get_logs,
     safe_get_first_image_tag,
+    pull_image,
+    remove_image,
 )
 from metrics_fetcher import get_container_stats
 
@@ -70,7 +71,6 @@ class SimpleModernApp(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        # Show login dialog modally
         login = ModernLoginDialog(self)
         self.wait_window(login)
 
@@ -90,7 +90,7 @@ class SimpleModernApp(ctk.CTk):
         self.user_role = get_user_role(username)
 
         self.title(f"Container Manager - User: {self.current_user} ({self.user_role})")
-        self.geometry("950x830")
+        self.geometry("1000x830")
         self.minsize(900, 800)
 
         ctk.set_appearance_mode("dark")
@@ -98,14 +98,13 @@ class SimpleModernApp(ctk.CTk):
 
         self.custom_font = ctk.CTkFont(family="Segoe UI", size=16, weight="normal")
 
-        self.grid_columnconfigure(0, weight=1)
-        self.grid_columnconfigure(1, weight=1)
+        self.grid_columnconfigure(0, weight=1, uniform="col")
+        self.grid_columnconfigure(1, weight=1, uniform="col")
         self.grid_rowconfigure(0, weight=0)
         self.grid_rowconfigure(1, weight=1)
         self.grid_rowconfigure(2, weight=0)
         self.grid_rowconfigure(3, weight=0)
 
-        # Title shadow effect
         shadow = ctk.CTkLabel(self,
                               text="Container Manager",
                               font=ctk.CTkFont(family="Segoe UI", size=36, weight="bold"),
@@ -116,13 +115,15 @@ class SimpleModernApp(ctk.CTk):
                              text_color="white")
         title.place(x=50, y=20)
 
-        self.tabview = ctk.CTkTabview(self, width=920, height=540, fg_color="#1F2A46", border_width=2, corner_radius=15, border_color="#2C3E70")
+        self.tabview = ctk.CTkTabview(self, width=960, height=540, fg_color="#1F2A46", border_width=2, corner_radius=15, border_color="#2C3E70")
         self.tabview.grid(row=1, column=0, columnspan=2, padx=20, pady=15, sticky="nsew")
 
         self.tabview.add("Containers")
         self.tabview.add("Logs")
         self.tabview.add("Resource Monitor")
+        self.tabview.add("Images")
 
+        # Containers tab setup
         container_frame = ctk.CTkFrame(self.tabview.tab("Containers"), fg_color="#293651", corner_radius=12)
         container_frame.pack(fill="both", expand=True, padx=15, pady=15)
 
@@ -158,35 +159,60 @@ class SimpleModernApp(ctk.CTk):
         style.map("Treeview", background=[("selected", "#3B5998")])
         self.tree.bind("<<TreeviewSelect>>", self.on_select_container)
 
+        # Logs tab
         log_frame = ctk.CTkFrame(self.tabview.tab("Logs"), fg_color="#293651", corner_radius=12)
         log_frame.pack(fill="both", expand=True, padx=15, pady=15)
-
         log_label = ctk.CTkLabel(log_frame, text="Container Logs", font=self.custom_font)
         log_label.pack(pady=(12, 12))
-
         self.log_textbox = ctk.CTkTextbox(log_frame, corner_radius=12, font=ctk.CTkFont(family="Consolas", size=12))
         self.log_textbox.pack(fill="both", expand=True, padx=10, pady=10)
         self.log_textbox.configure(state="disabled")
 
+        # Resource Monitor tab
         resource_frame = ctk.CTkFrame(self.tabview.tab("Resource Monitor"), fg_color="#293651", corner_radius=12)
         resource_frame.pack(fill="both", expand=True, padx=15, pady=15)
-
         resource_label = ctk.CTkLabel(resource_frame, text="Real-Time Resource Usage", font=self.custom_font)
         resource_label.pack(pady=(12, 15))
-
         self.cpu_label = ctk.CTkLabel(resource_frame, text="CPU Usage: N/A", font=self.custom_font)
         self.cpu_label.pack(anchor="w", pady=5)
         self.cpu_bar = ctk.CTkProgressBar(resource_frame, width=640)
         self.cpu_bar.pack(pady=5)
-
         self.mem_label = ctk.CTkLabel(resource_frame, text="Memory Usage: N/A", font=self.custom_font)
         self.mem_label.pack(anchor="w", pady=5)
         self.mem_bar = ctk.CTkProgressBar(resource_frame, width=640)
         self.mem_bar.pack(pady=5)
-
         self.net_label = ctk.CTkLabel(resource_frame, text="Network I/O: N/A", font=self.custom_font)
         self.net_label.pack(anchor="w", pady=5)
 
+        # Images tab setup
+        image_tab = ctk.CTkFrame(self.tabview.tab("Images"), fg_color="#293651", corner_radius=12)
+        image_tab.pack(fill="both", expand=True, padx=15, pady=15)
+
+        self.image_tree = ttk.Treeview(
+            image_tab,
+            columns=("id", "tags"),
+            show="headings",
+            height=15,
+        )
+        self.image_tree.heading("id", text="Image ID")
+        self.image_tree.heading("tags", text="Tags")
+        self.image_tree.column("id", width=150, anchor="w")
+        self.image_tree.column("tags", width=500, anchor="w")
+        self.image_tree.pack(fill="both", expand=True, padx=10, pady=10)
+
+        pull_frame = ctk.CTkFrame(image_tab, fg_color="transparent")
+        pull_frame.pack(fill="x", padx=10, pady=(0, 10))
+
+        self.pull_entry = ctk.CTkEntry(pull_frame, placeholder_text="Enter image name (e.g. nginx:latest)", font=self.custom_font)
+        self.pull_entry.pack(side="left", fill="x", expand=True, padx=(0, 10))
+
+        self.pull_button = ctk.CTkButton(pull_frame, text="Pull Image", font=self.custom_font, command=self.pull_image_command)
+        self.pull_button.pack(side="left")
+
+        self.remove_image_button = ctk.CTkButton(image_tab, text="Remove Selected Image", font=self.custom_font, command=self.remove_image_command)
+        self.remove_image_button.pack(fill="x", padx=15, pady=(10, 0))
+
+        # Controls frame
         controls = ctk.CTkFrame(self, corner_radius=12, fg_color="#293651")
         controls.grid(row=2, column=0, columnspan=2, padx=20, pady=15, sticky="ew")
         controls.grid_columnconfigure((0, 1, 2, 3), weight=1)
@@ -234,7 +260,8 @@ class SimpleModernApp(ctk.CTk):
         )
         self.refresh_button.grid(row=0, column=3, padx=15, pady=12, sticky="ew")
 
-        self.alert_log = ctk.CTkTextbox(self, height=100, corner_radius=12, font=ctk.CTkFont(family="Segoe UI", size=14),
+        self.alert_log = ctk.CTkTextbox(self, height=100, corner_radius=12,
+                                        font=ctk.CTkFont(family="Segoe UI", size=14),
                                         fg_color="#1A2A52", border_width=1, border_color="#2563EB")
         self.alert_log.grid(row=3, column=0, columnspan=2, padx=20, pady=(0, 20), sticky="ew")
         self.alert_log.configure(state="disabled")
@@ -251,15 +278,19 @@ class SimpleModernApp(ctk.CTk):
 
         self.apply_role_permissions()
         self.refresh_all()
+        self.refresh_images_list()
         self.update_resource_usage()
+
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
 
     def apply_role_permissions(self):
         if self.user_role == "viewer":
             self.start_button.configure(state="disabled")
             self.stop_button.configure(state="disabled")
+            self.pull_button.configure(state="disabled")
+            self.remove_image_button.configure(state="disabled")
         elif self.user_role == "operator":
-            pass
+            self.remove_image_button.configure(state="disabled")
 
     def refresh_containers(self):
         for item in self.tree.get_children():
@@ -272,10 +303,22 @@ class SimpleModernApp(ctk.CTk):
     def refresh_images(self):
         images = list_images()
         if images:
-            self.image_combo.configure(values=images)
-            self.image_combo.set(images[0])
+            # Provide tags only for image_combo
+            image_tags = [img["tags"] for img in images]
+            self.image_combo.configure(values=image_tags)
+            self.image_combo.set(image_tags[0])
         else:
             self.image_combo.set("No Docker Images Found")
+
+    def refresh_images_list(self):
+        for item in self.image_tree.get_children():
+            self.image_tree.delete(item)
+        try:
+            images = list_images()
+            for img in images:
+                self.image_tree.insert("", "end", iid=img["id"], values=(img["id"], img["tags"]))
+        except Exception as e:
+            messagebox.showerror("Error", f"Failed to list images: {str(e)}")
 
     def refresh_all(self):
         self.refresh_containers()
@@ -313,6 +356,34 @@ class SimpleModernApp(ctk.CTk):
                 self.refresh_all()
                 self.show_logs(container_id)
         Thread(target=run_stop, daemon=True).start()
+
+    def pull_image_command(self):
+        image_name = self.pull_entry.get().strip()
+        if not image_name:
+            messagebox.showwarning("Input Required", "Please enter an image name to pull.")
+            return
+
+        def run_pull():
+            result = pull_image(image_name)
+            self.show_log_message(result)
+            self.refresh_images_list()
+
+        Thread(target=run_pull, daemon=True).start()
+
+    def remove_image_command(self):
+        selected = self.image_tree.selection()
+        if not selected:
+            messagebox.showwarning("Selection Required", "Please select an image to remove.")
+            return
+
+        image_id = selected[0]
+
+        def run_remove():
+            result = remove_image(image_id)
+            self.show_log_message(result)
+            self.refresh_images_list()
+
+        Thread(target=run_remove, daemon=True).start()
 
     def on_select_container(self, event=None):
         selection = self.tree.selection()
