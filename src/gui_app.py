@@ -81,7 +81,6 @@ class SimpleModernApp(ctk.CTk):
             return
 
         username, password = login.result
-
         if not verify_password(username, password):
             messagebox.showerror("Login Failed", "Incorrect username or password.")
             self.destroy()
@@ -106,17 +105,30 @@ class SimpleModernApp(ctk.CTk):
         self.grid_rowconfigure(2, weight=0)
         self.grid_rowconfigure(3, weight=0)
 
-        shadow = ctk.CTkLabel(self,
-                              text="Container Manager",
-                              font=ctk.CTkFont(family="Segoe UI", size=36, weight="bold"),
-                              text_color="#0B3D91")
+        shadow = ctk.CTkLabel(
+            self,
+            text="Container Manager",
+            font=ctk.CTkFont(family="Segoe UI", size=36, weight="bold"),
+            text_color="#0B3D91",
+        )
         shadow.place(x=52, y=22)
-        title = ctk.CTkLabel(self, text="Container Manager",
-                             font=ctk.CTkFont(family="Segoe UI", size=34, weight="bold"),
-                             text_color="white")
+        title = ctk.CTkLabel(
+            self,
+            text="Container Manager",
+            font=ctk.CTkFont(family="Segoe UI", size=34, weight="bold"),
+            text_color="white",
+        )
         title.place(x=50, y=20)
 
-        self.tabview = ctk.CTkTabview(self, width=960, height=700, fg_color="#1F2A46", border_width=2, corner_radius=15, border_color="#2C3E70")
+        self.tabview = ctk.CTkTabview(
+            self,
+            width=960,
+            height=700,
+            fg_color="#1F2A46",
+            border_width=2,
+            corner_radius=15,
+            border_color="#2C3E70",
+        )
         self.tabview.grid(row=1, column=0, columnspan=2, padx=20, pady=15, sticky="nsew")
 
         self.tabview.add("Containers")
@@ -150,13 +162,15 @@ class SimpleModernApp(ctk.CTk):
 
         style = ttk.Style()
         style.theme_use("clam")
-        style.configure("Treeview",
-                        font=("Consolas", 13),
-                        background="#2C3E70",
-                        foreground="white",
-                        fieldbackground="#2C3E70",
-                        bordercolor="#222",
-                        borderwidth=0)
+        style.configure(
+            "Treeview",
+            font=("Consolas", 13),
+            background="#2C3E70",
+            foreground="white",
+            fieldbackground="#2C3E70",
+            bordercolor="#222",
+            borderwidth=0,
+        )
         style.configure("Treeview.Heading", font=("Segoe UI", 15, "bold"), foreground="#82B1FF")
         style.map("Treeview", background=[("selected", "#3B5998")])
         self.tree.bind("<<TreeviewSelect>>", self.on_select_container)
@@ -218,6 +232,20 @@ class SimpleModernApp(ctk.CTk):
         sidecar_frame = ctk.CTkFrame(self.tabview.tab("Sidecars"), fg_color="#293651", corner_radius=12)
         sidecar_frame.pack(fill="both", expand=True, padx=15, pady=15)
 
+        # Add descriptive label for Sidecars tab
+        sidecar_description = ctk.CTkLabel(
+            sidecar_frame,
+            text=(
+                "The Sidecars tab shows auxiliary containers running alongside the selected main container. "
+                "You can start, stop, and view logs of these helper containers here."
+            ),
+            font=ctk.CTkFont(family="Segoe UI", size=14, weight="normal"),
+            wraplength=900,
+            justify="left",
+            text_color="#A0A0A0"
+        )
+        sidecar_description.pack(fill="x", padx=15, pady=(10, 5))
+
         sidecar_label = ctk.CTkLabel(sidecar_frame, text="Sidecar Containers", font=self.custom_font)
         sidecar_label.pack(pady=(12, 12))
 
@@ -260,11 +288,16 @@ class SimpleModernApp(ctk.CTk):
         )
         self.stop_sidecar_button.pack(side="left", expand=True, fill="x", padx=10)
 
-        self.sidecar_log_textbox = ctk.CTkTextbox(sidecar_frame, corner_radius=12, font=ctk.CTkFont(family="Consolas", size=12), height=150)
+        self.sidecar_log_textbox = ctk.CTkTextbox(
+            sidecar_frame,
+            corner_radius=12,
+            font=ctk.CTkFont(family="Consolas", size=12),
+            height=150
+        )
         self.sidecar_log_textbox.pack(fill="both", expand=False, padx=10, pady=10)
         self.sidecar_log_textbox.configure(state="disabled")
 
-        # Controls frame
+        # Controls frame for main containers
         controls = ctk.CTkFrame(self, corner_radius=12, fg_color="#293651")
         controls.grid(row=2, column=0, columnspan=2, padx=20, pady=15, sticky="ew")
         controls.grid_columnconfigure((0, 1, 2, 3), weight=1)
@@ -312,9 +345,15 @@ class SimpleModernApp(ctk.CTk):
         )
         self.refresh_button.grid(row=0, column=3, padx=15, pady=12, sticky="ew")
 
-        self.alert_log = ctk.CTkTextbox(self, height=100, corner_radius=12,
-                                        font=ctk.CTkFont(family="Segoe UI", size=14),
-                                        fg_color="#1A2A52", border_width=1, border_color="#2563EB")
+        self.alert_log = ctk.CTkTextbox(
+            self,
+            height=100,
+            corner_radius=12,
+            font=ctk.CTkFont(family="Segoe UI", size=14),
+            fg_color="#1A2A52",
+            border_width=1,
+            border_color="#2563EB"
+        )
         self.alert_log.grid(row=3, column=0, columnspan=2, padx=20, pady=(0, 20), sticky="ew")
         self.alert_log.configure(state="disabled")
 
@@ -338,9 +377,11 @@ class SimpleModernApp(ctk.CTk):
 
         # Override on_select_container to also refresh sidecars
         original_on_select_container = self.on_select_container
+
         def new_on_select_container(event=None):
             original_on_select_container(event)
             self.refresh_sidecars()
+
         self.on_select_container = new_on_select_container
 
     def apply_role_permissions(self):
@@ -386,21 +427,19 @@ class SimpleModernApp(ctk.CTk):
         self.refresh_images()
         self.refresh_sidecars()
 
-    # Sidecar related methods
-
     def refresh_sidecars(self):
-        main_container_id = self.selected_container_id
-        if not main_container_id:
-            sidecars = []
-        else:
-            try:
+        try:
+            main_container_id = self.selected_container_id
+            if not main_container_id:
+                # Temporary for testing: show all containers as sidecars
+                sidecars = list_containers()
+            else:
                 sidecars = list_sidecars(main_container_id=main_container_id)
-            except Exception as e:
-                sidecars = []
-                messagebox.showerror("Error", f"Failed to list sidecars: {str(e)}")
-        self.sidecar_tree.delete(*self.sidecar_tree.get_children())
-        for c in sidecars:
-            self.sidecar_tree.insert("", "end", iid=c.id, values=(c.short_id, c.name, c.status))
+            self.sidecar_tree.delete(*self.sidecar_tree.get_children())
+            for c in sidecars:
+                self.sidecar_tree.insert("", "end", iid=c.id, values=(c.short_id, c.name, c.status))
+        except Exception as e:
+            print(f"Error refreshing sidecars: {e}")
 
     def on_select_container(self, event=None):
         selection = self.tree.selection()

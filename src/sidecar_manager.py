@@ -2,16 +2,10 @@ from container_manager import list_containers, start_container, stop_container, 
 
 def list_sidecars(main_container_id=None):
     """
-    Return list of sidecar containers related to the main container.
-    For simplicity, assume sidecars are containers with labels or names linking to main_container_id.
+    Temporary: return all containers as sidecars for testing GUI.
+    Replace this with label or naming based filtering when ready.
     """
-    containers = list_containers()
-    sidecars = []
-    for c in containers:
-        # Here, sidecar detection logic, e.g., naming convention or label "sidecar-of=main_id"
-        if main_container_id and getattr(c, "labels", {}).get("sidecar-of") == main_container_id:
-            sidecars.append(c)
-    return sidecars
+    return list_containers()
 
 def start_sidecar(container_id):
     return start_container(container_id)
