@@ -83,6 +83,26 @@
     {
       "timestamp": "2025-09-13 05:57:40",
       "message": "[2025-09-13 05:57:40] Alert for container pedantic_pas (6caa2df43ac2): Container status: exited"
+    },
+    {
+      "timestamp": "2025-09-13 06:20:38",
+      "message": "[2025-09-13 06:20:38] Error fetching stats for container pedantic_pasteur: main thread is not in main loop"
+    },
+    {
+      "timestamp": "2025-09-13 06:20:38",
+      "message": "[2025-09-13 06:20:38] Alert for container naughty_keld (c006ad9999a3): Container status: exited"
+    },
+    {
+      "timestamp": "2025-09-13 06:20:38",
+      "message": "[2025-09-13 06:20:38] Alert for container sleepy_kare (9aaa2cb5143f): Container status: exited"
+    },
+    {
+      "timestamp": "2025-09-13 06:20:38",
+      "message": "[2025-09-13 06:20:38] Alert for container minikube (882937c2bf52): Container status: exited"
+    },
+    {
+      "timestamp": "2025-09-13 06:20:43",
+      "message": "[2025-09-13 06:20:43] Alert for container pedantic_pas (6caa2df43ac2): Container status: exited"
     }
   ],
   "user_preferences": {}
