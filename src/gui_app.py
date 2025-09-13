@@ -1,7 +1,131 @@
+import subprocess
+import sys
+import time
 import customtkinter as ctk
 from tkinter import ttk, messagebox
 from threading import Thread
 from datetime import datetime
+
+import subprocess
+import sys
+import platform
+import tkinter as tk
+from tkinter import messagebox
+import time
+import os
+
+def is_docker_running():
+    try:
+        subprocess.run(["docker", "info"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        return True
+    except subprocess.CalledProcessError:
+        return False
+    except FileNotFoundError:
+        return False
+
+def start_docker_linux():
+    try:
+        subprocess.run(["sudo", "systemctl", "start", "docker"], check=True)
+        for _ in range(10):
+            if is_docker_running():
+                return True
+            time.sleep(1)
+        return False
+    except Exception as e:
+        print(f"Error starting Docker: {e}")
+        return False
+
+def start_docker_windows():
+    # Try to start Docker Desktop on Windows (best effort)
+    # You might replace this path with your Docker Desktop install path
+    paths = [
+        os.path.expandvars(r"%ProgramFiles%\Docker\Docker\Docker Desktop.exe"),
+        os.path.expandvars(r"%ProgramFiles(x86)%\Docker\Docker\Docker Desktop.exe"),
+    ]
+    for path in paths:
+        if os.path.exists(path):
+            subprocess.Popen([path])
+            return True
+    return False
+
+def start_docker_mac():
+    # Try to start Docker Desktop on macOS via 'open' command
+    try:
+        subprocess.Popen(["open", "-a", "Docker"])
+        return True
+    except Exception as e:
+        print(f"Error starting Docker on macOS: {e}")
+        return False
+
+def prompt_user_start_docker():
+    root = tk.Tk()
+    root.withdraw()
+    answer = messagebox.askyesno(
+        "Docker not running",
+        "Docker daemon is not running. Would you like to start Docker now?",
+        icon='question',
+    )
+    root.destroy()
+    return answer
+
+def prompt_must_start_docker():
+    root = tk.Tk()
+    root.withdraw()
+    messagebox.showwarning(
+        "Docker Startup Failed",
+        "Docker daemon is still not running.\n"
+        "The application will now exit.",
+        icon='warning',
+    )
+    root.destroy()
+    sys.exit(1)
+
+def ensure_docker_running():
+    if is_docker_running():
+        print("Docker daemon is already running.")
+        return
+    if not prompt_user_start_docker():
+        print("User declined to start Docker. Exiting.")
+        sys.exit(0)
+
+    system = platform.system()
+    if system == "Linux":
+        print("Attempting to start Docker daemon...")
+        if start_docker_linux():
+            print("Docker started successfully.")
+            return
+        else:
+            prompt_must_start_docker()
+    elif system == "Windows":
+        print("Attempting to start Docker Desktop on Windows...")
+        if start_docker_windows():
+            print("Docker Desktop launch requested. Waiting for Docker to start...")
+            for _ in range(30):
+                if is_docker_running():
+                    print("Docker daemon is now running.")
+                    return
+                time.sleep(2)
+            prompt_must_start_docker()
+        else:
+            prompt_must_start_docker()
+    elif system == "Darwin":  # macOS
+        print("Attempting to start Docker Desktop on macOS...")
+        if start_docker_mac():
+            print("Docker Desktop launch requested. Waiting for Docker to start...")
+            for _ in range(30):
+                if is_docker_running():
+                    print("Docker daemon is now running.")
+                    return
+                time.sleep(2)
+            prompt_must_start_docker()
+        else:
+            prompt_must_start_docker()
+    else:
+        print(f"Unsupported OS: {system}")
+        sys.exit(1)
+
+ensure_docker_running()
+
 
 from auth_manager import verify_password, get_user_role
 from alerts import AlertManager
@@ -18,6 +142,36 @@ from container_manager import (
 )
 from metrics_fetcher import get_container_stats
 from sidecar_manager import list_sidecars, start_sidecar, stop_sidecar, get_sidecar_logs
+
+
+def is_docker_running():
+    try:
+        subprocess.run(["docker", "info"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        return True
+    except subprocess.CalledProcessError:
+        return False
+    except FileNotFoundError:
+        print("Docker executable not found. Please install Docker and ensure it's in your PATH.")
+        sys.exit(1)
+
+def start_docker_daemon():
+    print("Docker is not running. Starting Docker daemon...")
+    try:
+        subprocess.run(["sudo", "systemctl", "start", "docker"], check=True)
+        for _ in range(10):
+            if is_docker_running():
+                print("Docker started successfully.")
+                return
+            time.sleep(1)
+        print("Warning: Docker did not start within 10 seconds.")
+    except Exception as e:
+        print(f"Failed to start Docker daemon: {e}")
+        sys.exit(1)
+
+if not is_docker_running():
+    start_docker_daemon()
+else:
+    print("Docker daemon is already running.")
 
 
 class ModernLoginDialog(ctk.CTkToplevel):
@@ -232,7 +386,6 @@ class SimpleModernApp(ctk.CTk):
         sidecar_frame = ctk.CTkFrame(self.tabview.tab("Sidecars"), fg_color="#293651", corner_radius=12)
         sidecar_frame.pack(fill="both", expand=True, padx=15, pady=15)
 
-        # Add descriptive label for Sidecars tab
         sidecar_description = ctk.CTkLabel(
             sidecar_frame,
             text=(
