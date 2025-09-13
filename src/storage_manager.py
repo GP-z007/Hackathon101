@@ -7,10 +7,7 @@ class StorageManager:
     def __init__(self, filename="container_manager_storage.json"):
         self.filename = filename
         self.lock = threading.Lock()
-        self._data = {
-            "alerts": [],
-            "user_preferences": {},
-        }
+        self._data = {"alerts": [], "user_preferences": {}}
         self.load()
 
     def load(self):
@@ -33,7 +30,6 @@ class StorageManager:
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         with self.lock:
             self._data["alerts"].append({"timestamp": timestamp, "message": alert_message})
-            # Optional: limit stored alerts to last 1000 entries
             if len(self._data["alerts"]) > 1000:
                 self._data["alerts"] = self._data["alerts"][-1000:]
         self.save()
@@ -41,12 +37,3 @@ class StorageManager:
     def get_alerts(self):
         with self.lock:
             return list(self._data.get("alerts", []))
-
-    def save_user_preference(self, key, value):
-        with self.lock:
-            self._data["user_preferences"][key] = value
-        self.save()
-
-    def load_user_preference(self, key, default=None):
-        with self.lock:
-            return self._data["user_preferences"].get(key, default)

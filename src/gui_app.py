@@ -1,7 +1,9 @@
 import customtkinter as ctk
-from tkinter import ttk
+from tkinter import ttk, messagebox
 from threading import Thread
 from datetime import datetime
+
+from auth_manager import verify_password, get_user_role
 from alerts import AlertManager
 from storage_manager import StorageManager
 
@@ -16,13 +18,80 @@ from container_manager import (
 from metrics_fetcher import get_container_stats
 
 
-class SimpleModernApp(ctk.CTk):
+class ModernLoginDialog(ctk.CTkToplevel):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.title("Login")
+        self.geometry("420x280")
+        self.resizable(False, False)
+        self.grab_set()
+        self.protocol("WM_DELETE_WINDOW", self.on_close)
+        self.result = None
 
+        ctk.CTkLabel(self, text="Please Log In", font=ctk.CTkFont(size=26, weight="bold")).pack(pady=(25, 20))
+
+        ctk.CTkLabel(self, text="Username:", anchor="w").pack(padx=40, fill="x")
+        self.username_entry = ctk.CTkEntry(self, placeholder_text="Enter username")
+        self.username_entry.pack(padx=40, fill="x", pady=(0, 15))
+        self.username_entry.focus()
+
+        ctk.CTkLabel(self, text="Password:", anchor="w").pack(padx=40, fill="x")
+        self.password_entry = ctk.CTkEntry(self, placeholder_text="Enter password", show="*")
+        self.password_entry.pack(padx=40, fill="x", pady=(0, 25))
+
+        btn_frame = ctk.CTkFrame(self, fg_color="transparent")
+        btn_frame.pack(pady=10, padx=40, fill="x")
+
+        login_btn = ctk.CTkButton(btn_frame, text="Login", command=self.on_login)
+        login_btn.pack(side="left", expand=True, fill="x", padx=(0, 10))
+
+        cancel_btn = ctk.CTkButton(btn_frame, text="Cancel", command=self.on_close, fg_color="#a83232", hover_color="#d9534f")
+        cancel_btn.pack(side="right", expand=True, fill="x")
+
+        self.bind("<Return>", lambda event: self.on_login())
+
+    def on_login(self):
+        username = self.username_entry.get().strip()
+        password = self.password_entry.get()
+        # Enforce non-empty input
+        if not username or not password:
+            messagebox.showwarning("Input Required", "Please enter both username and password.")
+            return
+        self.result = (username, password)
+        self.grab_release()
+        self.destroy()
+
+    def on_close(self):
+        self.result = None
+        self.grab_release()
+        self.destroy()
+
+
+class SimpleModernApp(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        self.title("Container Manager")
-        self.geometry("940x820")
+        # Show login dialog modally
+        login = ModernLoginDialog(self)
+        self.wait_window(login)  # Wait until login dialog closes
+
+        if not login.result:
+            messagebox.showinfo("Exit", "Login cancelled. Exiting application.")
+            self.destroy()
+            return
+
+        username, password = login.result
+
+        if not verify_password(username, password):
+            messagebox.showerror("Login Failed", "Incorrect username or password.")
+            self.destroy()
+            return
+
+        self.current_user = username
+        self.user_role = get_user_role(username)
+
+        self.title(f"Container Manager - User: {self.current_user} ({self.user_role})")
+        self.geometry("950x830")
         self.minsize(900, 800)
 
         ctk.set_appearance_mode("dark")
@@ -30,6 +99,7 @@ class SimpleModernApp(ctk.CTk):
 
         self.custom_font = ctk.CTkFont(family="Segoe UI", size=16, weight="normal")
 
+        # Layout config
         self.grid_columnconfigure(0, weight=1)
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=0)
@@ -37,146 +107,159 @@ class SimpleModernApp(ctk.CTk):
         self.grid_rowconfigure(2, weight=0)
         self.grid_rowconfigure(3, weight=0)
 
-        # Title label
-        title = ctk.CTkLabel(
-            self,
-            text="Container Manager",
-            font=ctk.CTkFont(family="Segoe UI", size=28, weight="bold"),
-        )
-        title.grid(row=0, column=0, columnspan=2, pady=(20, 10))
+        # Title with shadow effect
+        shadow = ctk.CTkLabel(self, text="Container Manager",
+                              font=ctk.CTkFont(family="Segoe UI", size=36, weight="bold"),
+                              text_color="#0B3D91")
+        shadow.place(x=52, y=22)
+        title = ctk.CTkLabel(self, text="Container Manager",
+                             font=ctk.CTkFont(family="Segoe UI", size=34, weight="bold"),
+                             text_color="white")
+        title.place(x=50, y=20)
 
-        # Tab view
-        self.tabview = ctk.CTkTabview(self, width=900, height=520)
-        self.tabview.grid(row=1, column=0, columnspan=2, padx=20, pady=10, sticky="nsew")
+        # Tab view setup
+        self.tabview = ctk.CTkTabview(self, width=920, height=540, fg_color="#1F2A46",
+                                      border_width=2, corner_radius=15, border_color="#2C3E70")
+        self.tabview.grid(row=1, column=0, columnspan=2, padx=20, pady=15, sticky="nsew")
 
         self.tabview.add("Containers")
         self.tabview.add("Logs")
         self.tabview.add("Resource Monitor")
 
-        # Containers tab setup
-        container_frame = ctk.CTkFrame(self.tabview.tab("Containers"), corner_radius=12)
-        container_frame.pack(fill="both", expand=True, padx=10, pady=10)
-
+        # Containers tab
+        container_frame = ctk.CTkFrame(self.tabview.tab("Containers"), fg_color="#293651", corner_radius=12)
+        container_frame.pack(fill="both", expand=True, padx=15, pady=15)
         container_label = ctk.CTkLabel(container_frame, text="Containers", font=self.custom_font)
-        container_label.pack(pady=(12, 8))
+        container_label.pack(pady=(12, 12))
 
         self.tree = ttk.Treeview(
             container_frame,
             columns=("short_id", "name", "image", "status"),
             show="headings",
-            height=17,
+            height=18,
         )
         self.tree.heading("short_id", text="ID")
         self.tree.heading("name", text="Name")
         self.tree.heading("image", text="Image")
         self.tree.heading("status", text="Status")
-        self.tree.column("short_id", width=100, anchor="w")
-        self.tree.column("name", width=180, anchor="w")
-        self.tree.column("image", width=300, anchor="w")
+        self.tree.column("short_id", width=120, anchor="w")
+        self.tree.column("name", width=220, anchor="w")
+        self.tree.column("image", width=320, anchor="w")
         self.tree.column("status", width=120, anchor="w")
         self.tree.pack(fill="both", expand=True, padx=10, pady=10)
 
         style = ttk.Style()
-        style.configure("Treeview", font=("Consolas", 13))
-        style.configure("Treeview.Heading", font=("Consolas", 14, "bold"))
-
+        style.theme_use("clam")
+        style.configure("Treeview",
+                        font=("Consolas", 13),
+                        background="#2C3E70",
+                        foreground="white",
+                        fieldbackground="#2C3E70",
+                        bordercolor="#222",
+                        borderwidth=0)
+        style.configure("Treeview.Heading", font=("Segoe UI", 15, "bold"), foreground="#82B1FF")
+        style.map("Treeview", background=[("selected", "#3B5998")])
         self.tree.bind("<<TreeviewSelect>>", self.on_select_container)
 
         # Logs tab setup
-        log_frame = ctk.CTkFrame(self.tabview.tab("Logs"), corner_radius=12)
-        log_frame.pack(fill="both", expand=True, padx=10, pady=10)
-
+        log_frame = ctk.CTkFrame(self.tabview.tab("Logs"), fg_color="#293651", corner_radius=12)
+        log_frame.pack(fill="both", expand=True, padx=15, pady=15)
         log_label = ctk.CTkLabel(log_frame, text="Container Logs", font=self.custom_font)
-        log_label.pack(pady=(12, 8))
-
-        self.log_textbox = ctk.CTkTextbox(log_frame, corner_radius=10, font=self.custom_font)
+        log_label.pack(pady=(12, 12))
+        self.log_textbox = ctk.CTkTextbox(log_frame, corner_radius=12, font=ctk.CTkFont(family="Consolas", size=12))
         self.log_textbox.pack(fill="both", expand=True, padx=10, pady=10)
         self.log_textbox.configure(state="disabled")
 
-        # Resource Monitor tab setup
-        resource_frame = ctk.CTkFrame(self.tabview.tab("Resource Monitor"), corner_radius=12)
-        resource_frame.pack(fill="both", expand=True, padx=10, pady=10)
-
+        # Resource Monitor tab
+        resource_frame = ctk.CTkFrame(self.tabview.tab("Resource Monitor"), fg_color="#293651", corner_radius=12)
+        resource_frame.pack(fill="both", expand=True, padx=15, pady=15)
         resource_label = ctk.CTkLabel(resource_frame, text="Real-Time Resource Usage", font=self.custom_font)
-        resource_label.pack(pady=(0, 15))
-
+        resource_label.pack(pady=(12, 15))
         self.cpu_label = ctk.CTkLabel(resource_frame, text="CPU Usage: N/A", font=self.custom_font)
         self.cpu_label.pack(anchor="w", pady=5)
-        self.cpu_bar = ctk.CTkProgressBar(resource_frame, width=600)
+        self.cpu_bar = ctk.CTkProgressBar(resource_frame, width=640)
         self.cpu_bar.pack(pady=5)
-
         self.mem_label = ctk.CTkLabel(resource_frame, text="Memory Usage: N/A", font=self.custom_font)
         self.mem_label.pack(anchor="w", pady=5)
-        self.mem_bar = ctk.CTkProgressBar(resource_frame, width=600)
+        self.mem_bar = ctk.CTkProgressBar(resource_frame, width=640)
         self.mem_bar.pack(pady=5)
-
         self.net_label = ctk.CTkLabel(resource_frame, text="Network I/O: N/A", font=self.custom_font)
         self.net_label.pack(anchor="w", pady=5)
 
-        # Controls frame
-        controls = ctk.CTkFrame(self, corner_radius=12)
-        controls.grid(row=2, column=0, columnspan=2, padx=20, pady=(10, 20), sticky="ew")
-
+        # Controls
+        controls = ctk.CTkFrame(self, corner_radius=12, fg_color="#293651")
+        controls.grid(row=2, column=0, columnspan=2, padx=20, pady=15, sticky="ew")
         controls.grid_columnconfigure((0, 1, 2, 3), weight=1)
-
         self.image_combo = ctk.CTkComboBox(
             controls,
             font=self.custom_font,
             width=350,
             values=[],
             state="readonly",
-            justify="center"
+            justify="center",
+            fg_color="#283E5E",
+            button_color="#1E40AF"
         )
         self.image_combo.grid(row=0, column=0, padx=15, pady=12, sticky="ew")
         self.image_combo.set("Select Docker Image")
-
         self.start_button = ctk.CTkButton(
             controls,
             text="Start Container",
             command=self.start_container_command,
-            font=self.custom_font
+            font=self.custom_font,
+            fg_color="#1E40AF",
+            hover_color="#60A5FA"
         )
         self.start_button.grid(row=0, column=1, padx=10, pady=12, sticky="ew")
-
         self.stop_button = ctk.CTkButton(
             controls,
             text="Stop Selected",
             command=self.stop_container_command,
-            font=self.custom_font
+            font=self.custom_font,
+            fg_color="#DC2626",
+            hover_color="#F87171"
         )
         self.stop_button.grid(row=0, column=2, padx=10, pady=12, sticky="ew")
-
         self.refresh_button = ctk.CTkButton(
             controls,
             text="Refresh List",
             command=self.refresh_all,
-            font=self.custom_font
+            font=self.custom_font,
+            fg_color="#2563EB",
+            hover_color="#60A5FA"
         )
         self.refresh_button.grid(row=0, column=3, padx=15, pady=12, sticky="ew")
 
-        # Alert log textbox for persistent alerts
-        self.alert_log = ctk.CTkTextbox(self, height=100, corner_radius=8, font=self.custom_font)
+        self.alert_log = ctk.CTkTextbox(self, height=100, corner_radius=12, font=ctk.CTkFont(family="Segoe UI", size=14),
+                                        fg_color="#1A2A52", border_width=1, border_color="#2563EB")
         self.alert_log.grid(row=3, column=0, columnspan=2, padx=20, pady=(0, 20), sticky="ew")
         self.alert_log.configure(state="disabled")
 
         self.selected_container_id = None
 
-        # Persistent storage manager
         self.storage = StorageManager()
 
-        # Load persisted alerts on startup
         stored_alerts = self.storage.get_alerts()
         for alert in stored_alerts:
             self.append_alert_log(f"[{alert['timestamp']}] {alert['message']}")
 
-        # Initialize and start alert manager
         self.alert_manager = AlertManager(alert_callback=self.receive_alert)
         self.alert_manager.start()
+
+        self.apply_role_permissions()
 
         self.refresh_all()
         self.update_resource_usage()
 
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
+
+    def apply_role_permissions(self):
+        if self.user_role == "viewer":
+            self.start_button.configure(state="disabled")
+            self.stop_button.configure(state="disabled")
+        elif self.user_role == "operator":
+            # Operators can start/stop containers, disable future admin features here as needed
+            pass
 
     def refresh_containers(self):
         for item in self.tree.get_children():
@@ -184,8 +267,7 @@ class SimpleModernApp(ctk.CTk):
         containers = list_containers()
         for c in containers:
             image_tag = safe_get_first_image_tag(c)
-            self.tree.insert("", "end", iid=c.id,
-                             values=(c.short_id, c.name, image_tag, c.status))
+            self.tree.insert("", "end", iid=c.id, values=(c.short_id, c.name, image_tag, c.status))
 
     def refresh_images(self):
         images = list_images()
@@ -289,12 +371,9 @@ class SimpleModernApp(ctk.CTk):
 
     def receive_alert(self, alert_message):
         timestamped_msg = f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {alert_message}"
-
         def append_alert():
             self.append_alert_log(timestamped_msg)
-            # Save alert persistently
-            self.storage.add_alert(alert_message)
-
+            self.storage.add_alert(timestamped_msg)
         self.after(0, append_alert)
 
     def append_alert_log(self, message):
@@ -304,10 +383,12 @@ class SimpleModernApp(ctk.CTk):
         self.alert_log.see(ctk.END)
 
     def on_closing(self):
-        self.alert_manager.stop()
+        if hasattr(self, "alert_manager"):
+            self.alert_manager.stop()
         self.destroy()
 
 
 if __name__ == "__main__":
     app = SimpleModernApp()
-    app.mainloop()
+    if hasattr(app, "current_user") and app.current_user:
+        app.mainloop()
