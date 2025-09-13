@@ -1,18 +1,31 @@
 import subprocess
 import sys
-import time
-import customtkinter as ctk
-from tkinter import ttk, messagebox
-from threading import Thread
-from datetime import datetime
-
-import subprocess
-import sys
 import platform
 import tkinter as tk
 from tkinter import messagebox
 import time
 import os
+import customtkinter as ctk
+from tkinter import ttk
+from threading import Thread
+from datetime import datetime
+
+from auth_manager import verify_password, get_user_role
+from alerts import AlertManager
+from storage_manager import StorageManager
+from container_manager import (
+    list_containers,
+    list_images,
+    start_container,
+    stop_container,
+    get_logs,
+    safe_get_first_image_tag,
+    pull_image,
+    remove_image,
+)
+from metrics_fetcher import get_container_stats
+from sidecar_manager import list_sidecars, start_sidecar, stop_sidecar, get_sidecar_logs
+
 
 def is_docker_running():
     try:
@@ -22,6 +35,7 @@ def is_docker_running():
         return False
     except FileNotFoundError:
         return False
+
 
 def start_docker_linux():
     try:
@@ -35,9 +49,9 @@ def start_docker_linux():
         print(f"Error starting Docker: {e}")
         return False
 
+
 def start_docker_windows():
     # Try to start Docker Desktop on Windows (best effort)
-    # You might replace this path with your Docker Desktop install path
     paths = [
         os.path.expandvars(r"%ProgramFiles%\Docker\Docker\Docker Desktop.exe"),
         os.path.expandvars(r"%ProgramFiles(x86)%\Docker\Docker\Docker Desktop.exe"),
@@ -48,8 +62,8 @@ def start_docker_windows():
             return True
     return False
 
+
 def start_docker_mac():
-    # Try to start Docker Desktop on macOS via 'open' command
     try:
         subprocess.Popen(["open", "-a", "Docker"])
         return True
@@ -57,16 +71,18 @@ def start_docker_mac():
         print(f"Error starting Docker on macOS: {e}")
         return False
 
+
 def prompt_user_start_docker():
     root = tk.Tk()
     root.withdraw()
     answer = messagebox.askyesno(
         "Docker not running",
         "Docker daemon is not running. Would you like to start Docker now?",
-        icon='question',
+        icon="question",
     )
     root.destroy()
     return answer
+
 
 def prompt_must_start_docker():
     root = tk.Tk()
@@ -75,10 +91,11 @@ def prompt_must_start_docker():
         "Docker Startup Failed",
         "Docker daemon is still not running.\n"
         "The application will now exit.",
-        icon='warning',
+        icon="warning",
     )
     root.destroy()
     sys.exit(1)
+
 
 def ensure_docker_running():
     if is_docker_running():
@@ -124,54 +141,8 @@ def ensure_docker_running():
         print(f"Unsupported OS: {system}")
         sys.exit(1)
 
+
 ensure_docker_running()
-
-
-from auth_manager import verify_password, get_user_role
-from alerts import AlertManager
-from storage_manager import StorageManager
-from container_manager import (
-    list_containers,
-    list_images,
-    start_container,
-    stop_container,
-    get_logs,
-    safe_get_first_image_tag,
-    pull_image,
-    remove_image,
-)
-from metrics_fetcher import get_container_stats
-from sidecar_manager import list_sidecars, start_sidecar, stop_sidecar, get_sidecar_logs
-
-
-def is_docker_running():
-    try:
-        subprocess.run(["docker", "info"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
-        return True
-    except subprocess.CalledProcessError:
-        return False
-    except FileNotFoundError:
-        print("Docker executable not found. Please install Docker and ensure it's in your PATH.")
-        sys.exit(1)
-
-def start_docker_daemon():
-    print("Docker is not running. Starting Docker daemon...")
-    try:
-        subprocess.run(["sudo", "systemctl", "start", "docker"], check=True)
-        for _ in range(10):
-            if is_docker_running():
-                print("Docker started successfully.")
-                return
-            time.sleep(1)
-        print("Warning: Docker did not start within 10 seconds.")
-    except Exception as e:
-        print(f"Failed to start Docker daemon: {e}")
-        sys.exit(1)
-
-if not is_docker_running():
-    start_docker_daemon()
-else:
-    print("Docker daemon is already running.")
 
 
 class ModernLoginDialog(ctk.CTkToplevel):
@@ -184,7 +155,7 @@ class ModernLoginDialog(ctk.CTkToplevel):
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.result = None
 
-        ctk.CTkLabel(self, text="Please Log In", font=ctk.CTkFont(size=26, weight="bold")).pack(pady=(25, 20))
+        ctk.CTkLabel(self, text="Log In", font=ctk.CTkFont(size=26, weight="bold")).pack(pady=(25, 20))
 
         ctk.CTkLabel(self, text="Username:", anchor="w").pack(padx=40, fill="x")
         self.username_entry = ctk.CTkEntry(self, placeholder_text="Enter username")
@@ -226,24 +197,24 @@ class SimpleModernApp(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        login = ModernLoginDialog(self)
-        self.wait_window(login)
+        # Show login dialog first
+        while True:
+            login = ModernLoginDialog(self)
+            self.wait_window(login)
+            if not login.result:
+                messagebox.showinfo("Exit", "Login cancelled. Exiting application.")
+                self.destroy()
+                sys.exit(0)
 
-        if not login.result:
-            messagebox.showinfo("Exit", "Login cancelled. Exiting application.")
-            self.destroy()
-            return
+            username, password = login.result
+            if verify_password(username, password):
+                self.current_user = username
+                self.user_role = get_user_role(username)
+                break
+            else:
+                messagebox.showerror("Login Failed", "Incorrect username or password. Please try again.")
 
-        username, password = login.result
-        if not verify_password(username, password):
-            messagebox.showerror("Login Failed", "Incorrect username or password.")
-            self.destroy()
-            return
-
-        self.current_user = username
-        self.user_role = get_user_role(username)
-
-        self.title(f"Container Manager - User: {self.current_user} ({self.user_role})")
+        self.title(f"Simple Container Manager - User: {self.current_user} ({self.user_role})")
         self.geometry("1000x830")
         self.minsize(900, 800)
 
@@ -259,20 +230,31 @@ class SimpleModernApp(ctk.CTk):
         self.grid_rowconfigure(2, weight=0)
         self.grid_rowconfigure(3, weight=0)
 
-        shadow = ctk.CTkLabel(
-            self,
-            text="Container Manager",
-            font=ctk.CTkFont(family="Segoe UI", size=36, weight="bold"),
-            text_color="#0B3D91",
-        )
-        shadow.place(x=52, y=22)
-        title = ctk.CTkLabel(
-            self,
-            text="Container Manager",
+        # Header frame with title and logout
+        header_frame = ctk.CTkFrame(self, fg_color="transparent")
+        header_frame.grid(row=0, column=0, columnspan=2, sticky="ew", padx=20, pady=10)
+        header_frame.grid_columnconfigure(0, weight=1)
+        header_frame.grid_columnconfigure(1, weight=0)
+
+        title_label = ctk.CTkLabel(
+            header_frame,
+            text="Simple Container Manager",
             font=ctk.CTkFont(family="Segoe UI", size=34, weight="bold"),
             text_color="white",
         )
-        title.place(x=50, y=20)
+        title_label.grid(row=0, column=0, sticky="w")
+
+        self.logout_button = ctk.CTkButton(
+            header_frame,
+            text="Logout",
+            font=ctk.CTkFont(family="Segoe UI", size=14, weight="bold"),
+            fg_color="#A83232",
+            hover_color="#D9534F",
+            command=self.logout_command,
+            width=100,
+            height=35,
+        )
+        self.logout_button.grid(row=0, column=1, sticky="e", padx=(20, 0))
 
         self.tabview = ctk.CTkTabview(
             self,
@@ -528,7 +510,6 @@ class SimpleModernApp(ctk.CTk):
 
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
 
-        # Override on_select_container to also refresh sidecars
         original_on_select_container = self.on_select_container
 
         def new_on_select_container(event=None):
@@ -536,6 +517,20 @@ class SimpleModernApp(ctk.CTk):
             self.refresh_sidecars()
 
         self.on_select_container = new_on_select_container
+
+    def logout_command(self):
+        # Stop alert manager cleanly
+        if hasattr(self, "alert_manager"):
+            self.alert_manager.stop()
+        # Destroy current window
+        self.destroy()
+        # Re-launch the app to show login dialog again
+        import subprocess
+        import sys
+        python = sys.executable
+        subprocess.Popen([python] + sys.argv)
+        # Exit current instance
+        sys.exit(0)
 
     def apply_role_permissions(self):
         if self.user_role == "viewer":
@@ -584,7 +579,6 @@ class SimpleModernApp(ctk.CTk):
         try:
             main_container_id = self.selected_container_id
             if not main_container_id:
-                # Temporary for testing: show all containers as sidecars
                 sidecars = list_containers()
             else:
                 sidecars = list_sidecars(main_container_id=main_container_id)
