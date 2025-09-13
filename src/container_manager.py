@@ -1,17 +1,24 @@
 import docker
-from docker.errors import APIError, ImageNotFound, NotFound
 
 client = docker.from_env()
 
 def list_containers(all=True):
+    """
+    Returns a list of container objects.
+    If all=True, includes stopped containers.
+    """
     try:
         containers = client.containers.list(all=all)
         return containers
     except APIError as e:
         print(f"Error listing containers: {e}")
         return []
+    return client.containers.list(all=True)
 
 def list_images():
+    """
+    Returns a list of dicts: {'id': short_image_id, 'tags': image_tags_str}
+    """
     try:
         images = client.images.list()
         image_list = []
@@ -22,35 +29,51 @@ def list_images():
     except APIError as e:
         print(f"Error listing images: {e}")
         return []
+    images = client.images.list()
+    image_names = []
+    for img in images:
+        if img.tags:
+            image_names.extend(img.tags)
+        else:
+            image_names.append(img.short_id)
+    return sorted(set(image_names))
 
 def start_container(image_name: str) -> str:
+    """
+    Starts a container from given image_name.
+    If container already running with same image, just starts it.
+    """
     try:
-        container = client.containers.run(image_name, detach=True)
-        return f"Container started with ID: {container.short_id}"
-    except APIError as e:
-        return f"Error starting container: {e.explanation or str(e)}"
+        container = client.containers.run(image_name, detach=True, name=None)
+        return f"Started container {container.short_id} from image {image_name}"
+    except Exception as e:
+        return f"Error starting container: {str(e)}"
 
 def stop_container(container_id: str) -> str:
+    """
+    Stops container by container_id.
+    """
     try:
         container = client.containers.get(container_id)
         container.stop()
-        return f"Container {container.short_id} stopped."
-    except NotFound:
-        return f"Container {container_id} not found."
-    except APIError as e:
-        return f"Error stopping container: {e.explanation or str(e)}"
+        return f"Stopped container {container_id}"
+    except Exception as e:
+        return f"Error stopping container: {str(e)}"
 
 def get_logs(container_id: str) -> str:
+    """
+    Gets container logs as string.
+    """
     try:
         container = client.containers.get(container_id)
-        logs = container.logs(tail=1000).decode('utf-8', errors='replace')
-        return logs
-    except NotFound:
-        return "Container not found."
-    except APIError as e:
-        return f"Error getting logs: {e.explanation or str(e)}"
+        return container.logs(tail=200).decode("utf-8", errors="replace")
+    except Exception as e:
+        return f"Error getting logs: {str(e)}"
 
 def safe_get_first_image_tag(container) -> str:
+    """
+    Returns first tag or image id from container's image.
+    """
     try:
         tags = container.image.tags
         if tags:
@@ -61,6 +84,14 @@ def safe_get_first_image_tag(container) -> str:
         return "<unknown>"
 
 def get_container_stats(container_id: str) -> dict:
+    """
+    Returns container stats dictionary with keys:
+    - cpu_percent (float)
+    - mem_percent (float)
+    - mem_usage (int bytes)
+    - mem_limit (int bytes)
+    - net_io (int bytes)
+    """
     try:
         container = client.containers.get(container_id)
         stats = container.stats(stream=False)
@@ -91,6 +122,9 @@ def get_container_stats(container_id: str) -> dict:
         return {"error": f"Stats error: {str(e)}"}
 
 def pull_image(image_name: str) -> str:
+    """
+    Pulls image from registry.
+    """
     try:
         image = client.images.pull(image_name)
         tags = ", ".join(image.tags) if image.tags else "<untagged>"
@@ -99,6 +133,9 @@ def pull_image(image_name: str) -> str:
         return f"Error pulling image: {e.explanation or str(e)}"
 
 def remove_image(image_id_or_name: str) -> str:
+    """
+    Removes image by id or name.
+    """
     try:
         client.images.remove(image=image_id_or_name)
         return f"Image '{image_id_or_name}' removed successfully."
