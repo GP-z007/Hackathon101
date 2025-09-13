@@ -53,6 +53,6 @@ class AlertManager:
                     else:
                         if container_id in self.alerted_containers:
                             self.alerted_containers.remove(container_id)
-                except Exception:
-                    continue
+                except Exception as e:
+                    self.alert_callback(f"Error fetching stats for container {container.name}: {str(e)}")
             time.sleep(self.check_interval)

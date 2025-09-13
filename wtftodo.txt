@@ -191,3 +191,14 @@ ________________________________________________________________________________
 │   ├── container_manager.py    # Container lifecycle functions
 │   ├── metrics_fetcher.py      # Fetch container resource stats with logging
 │   └── gui_app.py              # Main GUI application with resource monitor tab
+
+____________________________________________________________________________________________________________
+
+hackathon/
+└── src/
+    ├── gui_app.py
+    ├── auth_manager.py
+    ├── alerts.py
+    ├── storage_manager.py
+    ├── container_manager.py   (your existing file)
+    └── metrics_fetcher.py     (your existing file)

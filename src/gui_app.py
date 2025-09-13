@@ -53,7 +53,6 @@ class ModernLoginDialog(ctk.CTkToplevel):
     def on_login(self):
         username = self.username_entry.get().strip()
         password = self.password_entry.get()
-        # Enforce non-empty input
         if not username or not password:
             messagebox.showwarning("Input Required", "Please enter both username and password.")
             return
@@ -73,7 +72,7 @@ class SimpleModernApp(ctk.CTk):
 
         # Show login dialog modally
         login = ModernLoginDialog(self)
-        self.wait_window(login)  # Wait until login dialog closes
+        self.wait_window(login)
 
         if not login.result:
             messagebox.showinfo("Exit", "Login cancelled. Exiting application.")
@@ -99,7 +98,6 @@ class SimpleModernApp(ctk.CTk):
 
         self.custom_font = ctk.CTkFont(family="Segoe UI", size=16, weight="normal")
 
-        # Layout config
         self.grid_columnconfigure(0, weight=1)
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=0)
@@ -107,8 +105,9 @@ class SimpleModernApp(ctk.CTk):
         self.grid_rowconfigure(2, weight=0)
         self.grid_rowconfigure(3, weight=0)
 
-        # Title with shadow effect
-        shadow = ctk.CTkLabel(self, text="Container Manager",
+        # Title shadow effect
+        shadow = ctk.CTkLabel(self,
+                              text="Container Manager",
                               font=ctk.CTkFont(family="Segoe UI", size=36, weight="bold"),
                               text_color="#0B3D91")
         shadow.place(x=52, y=22)
@@ -117,18 +116,16 @@ class SimpleModernApp(ctk.CTk):
                              text_color="white")
         title.place(x=50, y=20)
 
-        # Tab view setup
-        self.tabview = ctk.CTkTabview(self, width=920, height=540, fg_color="#1F2A46",
-                                      border_width=2, corner_radius=15, border_color="#2C3E70")
+        self.tabview = ctk.CTkTabview(self, width=920, height=540, fg_color="#1F2A46", border_width=2, corner_radius=15, border_color="#2C3E70")
         self.tabview.grid(row=1, column=0, columnspan=2, padx=20, pady=15, sticky="nsew")
 
         self.tabview.add("Containers")
         self.tabview.add("Logs")
         self.tabview.add("Resource Monitor")
 
-        # Containers tab
         container_frame = ctk.CTkFrame(self.tabview.tab("Containers"), fg_color="#293651", corner_radius=12)
         container_frame.pack(fill="both", expand=True, padx=15, pady=15)
+
         container_label = ctk.CTkLabel(container_frame, text="Containers", font=self.custom_font)
         container_label.pack(pady=(12, 12))
 
@@ -161,35 +158,39 @@ class SimpleModernApp(ctk.CTk):
         style.map("Treeview", background=[("selected", "#3B5998")])
         self.tree.bind("<<TreeviewSelect>>", self.on_select_container)
 
-        # Logs tab setup
         log_frame = ctk.CTkFrame(self.tabview.tab("Logs"), fg_color="#293651", corner_radius=12)
         log_frame.pack(fill="both", expand=True, padx=15, pady=15)
+
         log_label = ctk.CTkLabel(log_frame, text="Container Logs", font=self.custom_font)
         log_label.pack(pady=(12, 12))
+
         self.log_textbox = ctk.CTkTextbox(log_frame, corner_radius=12, font=ctk.CTkFont(family="Consolas", size=12))
         self.log_textbox.pack(fill="both", expand=True, padx=10, pady=10)
         self.log_textbox.configure(state="disabled")
 
-        # Resource Monitor tab
         resource_frame = ctk.CTkFrame(self.tabview.tab("Resource Monitor"), fg_color="#293651", corner_radius=12)
         resource_frame.pack(fill="both", expand=True, padx=15, pady=15)
+
         resource_label = ctk.CTkLabel(resource_frame, text="Real-Time Resource Usage", font=self.custom_font)
         resource_label.pack(pady=(12, 15))
+
         self.cpu_label = ctk.CTkLabel(resource_frame, text="CPU Usage: N/A", font=self.custom_font)
         self.cpu_label.pack(anchor="w", pady=5)
         self.cpu_bar = ctk.CTkProgressBar(resource_frame, width=640)
         self.cpu_bar.pack(pady=5)
+
         self.mem_label = ctk.CTkLabel(resource_frame, text="Memory Usage: N/A", font=self.custom_font)
         self.mem_label.pack(anchor="w", pady=5)
         self.mem_bar = ctk.CTkProgressBar(resource_frame, width=640)
         self.mem_bar.pack(pady=5)
+
         self.net_label = ctk.CTkLabel(resource_frame, text="Network I/O: N/A", font=self.custom_font)
         self.net_label.pack(anchor="w", pady=5)
 
-        # Controls
         controls = ctk.CTkFrame(self, corner_radius=12, fg_color="#293651")
         controls.grid(row=2, column=0, columnspan=2, padx=20, pady=15, sticky="ew")
         controls.grid_columnconfigure((0, 1, 2, 3), weight=1)
+
         self.image_combo = ctk.CTkComboBox(
             controls,
             font=self.custom_font,
@@ -202,6 +203,7 @@ class SimpleModernApp(ctk.CTk):
         )
         self.image_combo.grid(row=0, column=0, padx=15, pady=12, sticky="ew")
         self.image_combo.set("Select Docker Image")
+
         self.start_button = ctk.CTkButton(
             controls,
             text="Start Container",
@@ -211,6 +213,7 @@ class SimpleModernApp(ctk.CTk):
             hover_color="#60A5FA"
         )
         self.start_button.grid(row=0, column=1, padx=10, pady=12, sticky="ew")
+
         self.stop_button = ctk.CTkButton(
             controls,
             text="Stop Selected",
@@ -220,6 +223,7 @@ class SimpleModernApp(ctk.CTk):
             hover_color="#F87171"
         )
         self.stop_button.grid(row=0, column=2, padx=10, pady=12, sticky="ew")
+
         self.refresh_button = ctk.CTkButton(
             controls,
             text="Refresh List",
@@ -236,7 +240,6 @@ class SimpleModernApp(ctk.CTk):
         self.alert_log.configure(state="disabled")
 
         self.selected_container_id = None
-
         self.storage = StorageManager()
 
         stored_alerts = self.storage.get_alerts()
@@ -247,10 +250,8 @@ class SimpleModernApp(ctk.CTk):
         self.alert_manager.start()
 
         self.apply_role_permissions()
-
         self.refresh_all()
         self.update_resource_usage()
-
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
 
     def apply_role_permissions(self):
@@ -258,7 +259,6 @@ class SimpleModernApp(ctk.CTk):
             self.start_button.configure(state="disabled")
             self.stop_button.configure(state="disabled")
         elif self.user_role == "operator":
-            # Operators can start/stop containers, disable future admin features here as needed
             pass
 
     def refresh_containers(self):
@@ -287,9 +287,14 @@ class SimpleModernApp(ctk.CTk):
             self.show_log_message("⚠️ Please select a valid Docker image to start.")
             return
         def run_start():
-            msg = start_container(image_name)
-            self.show_log_message(msg)
-            self.refresh_all()
+            try:
+                msg = start_container(image_name)
+                self.show_log_message(msg)
+            except Exception as e:
+                self.show_log_message(f"❌ Failed to start container: {str(e)}")
+                messagebox.showerror("Error", f"Failed to start container: {str(e)}")
+            finally:
+                self.refresh_all()
         Thread(target=run_start, daemon=True).start()
 
     def stop_container_command(self):
@@ -298,10 +303,15 @@ class SimpleModernApp(ctk.CTk):
             return
         container_id = self.selected_container_id
         def run_stop():
-            msg = stop_container(container_id)
-            self.show_log_message(msg)
-            self.refresh_all()
-            self.show_logs(container_id)
+            try:
+                msg = stop_container(container_id)
+                self.show_log_message(msg)
+            except Exception as e:
+                self.show_log_message(f"❌ Failed to stop container: {str(e)}")
+                messagebox.showerror("Error", f"Failed to stop container: {str(e)}")
+            finally:
+                self.refresh_all()
+                self.show_logs(container_id)
         Thread(target=run_stop, daemon=True).start()
 
     def on_select_container(self, event=None):
@@ -314,17 +324,20 @@ class SimpleModernApp(ctk.CTk):
         self.show_logs(self.selected_container_id)
 
     def show_logs(self, container_id: str):
-        raw_logs = get_logs(container_id)
+        try:
+            raw_logs = get_logs(container_id)
+        except Exception as e:
+            self.show_log_message(f"❌ Could not fetch logs: {str(e)}")
+            messagebox.showerror("Error", f"Could not fetch logs: {str(e)}")
+            raw_logs = ""
+
         self.log_textbox.configure(state="normal")
         self.log_textbox.delete("0.0", ctk.END)
         if not raw_logs.strip():
             self.log_textbox.insert(ctk.END, "No logs are available for this container.\n")
         else:
             max_length = 5000
-            if len(raw_logs) > max_length:
-                display_logs = raw_logs[:max_length] + "\n\n-- Output truncated --"
-            else:
-                display_logs = raw_logs
+            display_logs = raw_logs[:max_length] + ("\n\n-- Output truncated --" if len(raw_logs) > max_length else "")
             header = f"--- Logs for Container ID: {container_id} ---\n\n"
             self.log_textbox.insert(ctk.END, header + display_logs)
         self.log_textbox.configure(state="disabled")
