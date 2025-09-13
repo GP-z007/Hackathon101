@@ -202,3 +202,13 @@ hackathon/
     ├── storage_manager.py
     ├── container_manager.py   (your existing file)
     └── metrics_fetcher.py     (your existing file)
+________________________________________________________________________________________________________________________________________
+The audit trail provides a chronological, persistent record of all critical user actions within the program, supporting:
+
+Monitoring and reviewing user activities
+
+Detecting and investigating issues or security events
+
+Ensuring accountability and compliance
+
+This is achieved through automated logging combined with a user-accessible audit viewer inside the app’s interface.

@@ -4,10 +4,6 @@ from docker.errors import APIError, ImageNotFound, NotFound
 client = docker.from_env()
 
 def list_containers(all=True):
-    """
-    Returns a list of container objects.
-    If all=True, includes stopped containers.
-    """
     try:
         containers = client.containers.list(all=all)
         return containers
@@ -16,9 +12,6 @@ def list_containers(all=True):
         return []
 
 def list_images():
-    """
-    Returns a list of dicts: {'id': short_image_id, 'tags': image_tags_str}
-    """
     try:
         images = client.images.list()
         image_list = []
@@ -31,10 +24,6 @@ def list_images():
         return []
 
 def start_container(image_name: str) -> str:
-    """
-    Starts a container from given image_name.
-    If container already running with same image, just starts it.
-    """
     try:
         container = client.containers.run(image_name, detach=True)
         return f"Container started with ID: {container.short_id}"
@@ -42,9 +31,6 @@ def start_container(image_name: str) -> str:
         return f"Error starting container: {e.explanation or str(e)}"
 
 def stop_container(container_id: str) -> str:
-    """
-    Stops container by container_id.
-    """
     try:
         container = client.containers.get(container_id)
         container.stop()
@@ -55,9 +41,6 @@ def stop_container(container_id: str) -> str:
         return f"Error stopping container: {e.explanation or str(e)}"
 
 def get_logs(container_id: str) -> str:
-    """
-    Gets container logs as string.
-    """
     try:
         container = client.containers.get(container_id)
         logs = container.logs(tail=1000).decode('utf-8', errors='replace')
@@ -68,9 +51,6 @@ def get_logs(container_id: str) -> str:
         return f"Error getting logs: {e.explanation or str(e)}"
 
 def safe_get_first_image_tag(container) -> str:
-    """
-    Returns first tag or image id from container's image.
-    """
     try:
         tags = container.image.tags
         if tags:
@@ -81,14 +61,6 @@ def safe_get_first_image_tag(container) -> str:
         return "<unknown>"
 
 def get_container_stats(container_id: str) -> dict:
-    """
-    Returns container stats dictionary with keys:
-    - cpu_percent (float)
-    - mem_percent (float)
-    - mem_usage (int bytes)
-    - mem_limit (int bytes)
-    - net_io (int bytes)
-    """
     try:
         container = client.containers.get(container_id)
         stats = container.stats(stream=False)
@@ -119,9 +91,6 @@ def get_container_stats(container_id: str) -> dict:
         return {"error": f"Stats error: {str(e)}"}
 
 def pull_image(image_name: str) -> str:
-    """
-    Pulls image from registry.
-    """
     try:
         image = client.images.pull(image_name)
         tags = ", ".join(image.tags) if image.tags else "<untagged>"
@@ -130,9 +99,6 @@ def pull_image(image_name: str) -> str:
         return f"Error pulling image: {e.explanation or str(e)}"
 
 def remove_image(image_id_or_name: str) -> str:
-    """
-    Removes image by id or name.
-    """
     try:
         client.images.remove(image=image_id_or_name)
         return f"Image '{image_id_or_name}' removed successfully."
